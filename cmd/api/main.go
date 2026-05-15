@@ -13,6 +13,8 @@ import (
 	"github.com/go-chi/cors"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
+	httpSwagger "github.com/swaggo/http-swagger/v2"
+	_ "github.com/zlnov/em-sub-aggr/docs"
 	"github.com/zlnov/em-sub-aggr/internal/config"
 	"github.com/zlnov/em-sub-aggr/internal/postgres"
 	"github.com/zlnov/em-sub-aggr/internal/repository"
@@ -51,6 +53,8 @@ func main() {
 
 	// 5. Роуты
 	trhttp.RegisterRoutes(r, pool)
+	// Swagger графический интерфейс
+	r.Get("/swagger/{param}", httpSwagger.WrapHandler)
 
 	// 6. Сервер
 	srv := &http.Server{
@@ -58,7 +62,16 @@ func main() {
 		Handler: r,
 	}
 
+	// логируем параметры запуска сервера
+	log.Info().
+		Str("port", cfg.ServerPort).
+		Str("address", "http://localhost:"+cfg.ServerPort).
+		Str("swagger", "http://localhost:"+cfg.ServerPort+"/swagger/index.html").
+		Msg("starting HTTP server")
+
 	go func() {
+		log.Info().Msg("HTTP server is running")
+
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatal().Err(err).Msg("listen and serve")
 		}
@@ -73,4 +86,6 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		log.Fatal().Err(err).Msg("server shutdown")
 	}
+
+	log.Info().Msg("server gracefully stopped")
 }
