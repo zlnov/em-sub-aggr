@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,6 +34,11 @@ func NewPGXRepository(pool *pgxpool.Pool) SubscriptionRepository {
 func (r *pgxSubscriptionRepo) Create(ctx context.Context, sub *domain.Subscription) error {
 	_, err := r.pool.Exec(ctx, `INSERT INTO subscriptions (id, service_name, price, user_id, start_date, end_date) VALUES ($1,$2,$3,$4,$5,$6)`,
 		sub.ID, sub.ServiceName, sub.Price, sub.UserID, sub.StartDate, sub.EndDate)
+	if err != nil {
+		if strings.Contains(err.Error(), "23505") {
+			return fmt.Errorf("subscription already exists: %w", err)
+		}
+	}
 	return err
 }
 
@@ -60,7 +67,15 @@ func (r *pgxSubscriptionRepo) Delete(ctx context.Context, id string) error {
 }
 
 func (r *pgxSubscriptionRepo) List(ctx context.Context, userID string) ([]*domain.Subscription, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, service_name, price, user_id, start_date, end_date FROM subscriptions WHERE user_id=$1`, userID)
+	query := `SELECT id, service_name, price, user_id, start_date, end_date FROM subscriptions`
+	args := []interface{}{}
+
+	if userID != "" {
+		query += ` WHERE user_id=$1`
+		args = append(args, userID)
+	}
+
+	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
