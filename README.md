@@ -55,30 +55,84 @@ make setup
 ```Bash
 make bootstrap
 ```
-
-Что происходит:  
-- поднимается PostgreSQL
-- ждём healthcheck
-- запускается приложение
-- применяются миграции
-- загружается seed
+```text
+  Что произойдет:  
+  - поднимается PostgreSQL
+  - ждём healthcheck
+  - запускается приложение
+  - применяются миграции
+  - загружается seed
+```
 
 ## Доступ к сервису
 | Сервис         | URL                                          |
 |----------------|----------------------------------------------|
-| API            | http://localhost:8080                        |
 | Swagger        | http://localhost:8080/swagger/index.html     |
-| PostgreSQL     | localhost:5432                               |
+| PostgreSQL UI  | через psql (docker compose exec)             |
+
+## Проверка работы сервиса (рекомендуется)
+Swagger-файлы уже сгенерированы, и сервис готов к проверке.
+
+Повторная генерация Swagger требуется только при изменении HTTP API (контрактов ручек или DTO).
+
+Скрипты и команды Bash, приведённые ниже, рассчитаны на работу с параметрами окружения по умолчанию, заданными в `.env.example`.
+
+### Проект содержит несколько способов валидации корректности работы:**  
+
+### 1. Swagger UI (проверка API)
+
+Самый простой способ проверить API:
+
+http://localhost:8080/swagger/index.html
+
+Позволяет:
+- создавать подписки
+- проверять ответы API
+- тестировать агрегацию
+- видеть контракт API без Postman/curl
+
+### 2. Demo-скрипт (end-to-end сценарий)
+Автоматический сценарий проверки:  
+Вызов командой:
+```bash
+make demo
+```
+Расположение:
+```bash
+./scripts/demo.sh
+```
+Что делает скрипт:
+- Создаёт тестовую подписку
+- Запрашивает список подписок пользователя
+- Выполняет агрегацию за период
+- Выполняет агрегацию по сервису
+- Выводит результаты в консоль
+
+Назначение:
+- быстрая проверка после запуска проекта
+- демонстрация бизнес-логики
+- тестирования API
+
+### 3. Прямой доступ к базе данных (PostgreSQL)
+Можно проверить данные напрямую обращаясь к базе данных:
+```bash
+docker compose exec postgres psql -U pguser -d aggregator
+```
+Примеры запросов:
+```bash
+SELECT * FROM subscriptions;
+```
+```bash
+SELECT user_id, service_name, start_date, end_date
+FROM subscriptions
+ORDER BY start_date;
+```
 
 ## Swagger
+
 Swagger генерируется командой:
 ```Bash
 make swagger
-```
-
-И доступен после запуска сервиса:
-```
-/swagger/index.html
 ```
 
 ## API Endpoints
@@ -92,8 +146,8 @@ POST /subscriptions
   "service_name": "Netflix",
   "price": 500,
   "user_id": "uuid",
-  "start_date": "2025-07",
-  "end_date": "2026-01"
+  "start_date": "07-2025",
+  "end_date": "01-2026"
 }
 ```
 
@@ -151,6 +205,7 @@ make logs        # логи контейнеров
 make seed        # заполнение БД
 make swagger     # генерация swagger
 make run         # локальный запуск go
+make demo        # автоматический сценарий проверки
 ```
 
 ## Бизнес-логика
@@ -165,4 +220,4 @@ make run         # локальный запуск go
 - Unique constraint: (user_id, service_name)
 - Нормализация дат до первого числа месяца
 - Swagger через swaggo
-- Docker-first подход
+
