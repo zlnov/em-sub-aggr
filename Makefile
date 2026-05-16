@@ -13,6 +13,9 @@ logs:
 seed:
 	docker compose exec -T postgres psql -U pguser -d aggregator < scripts/seed.sql
 
+demo:
+	bash scripts/demo.sh
+
 swagger:
 	swag init -g cmd/api/main.go -o docs
 
